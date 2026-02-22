@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>分数の大きさたんけん</title>
+    <!-- React, ReactDOM, Babel (JSXの変換用) -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Lucide Icons & Tailwind CSS -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap');
+        body { font-family: 'Noto Sans JP', sans-serif; }
+    </style>
+</head>
+<body class="bg-sky-50">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- Lucideアイコンの代替としてのSVGコンポーネント ---
+        const IconMinus = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/></svg>;
+        const IconPlus = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14"/></svg>;
+        const IconCircle = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/></svg>;
+        const IconSquare = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/></svg>;
+        const IconArrowRight = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>;
+
+        // ヘルパー関数
+        function polarToCartesian(centerX, centerY, radius, angleInDegrees) {
+            const angleInRadians = (angleInDegrees - 90) * Math.PI / 180.0;
+            return {
+                x: centerX + (radius * Math.cos(angleInRadians)),
+                y: centerY + (radius * Math.sin(angleInRadians))
+            };
+        }
+
+        const FractionCircle = ({ denominator, filled }) => {
+            const size = 100;
+            const center = size / 2;
+            const radius = (size / 2) - 4;
+            if (denominator === 1) {
+                return (
+                    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="drop-shadow-md">
+                        <circle cx={center} cy={center} r={radius} fill={filled > 0 ? '#f97316' : '#ffffff'} stroke="#cbd5e1" strokeWidth="3" />
+                    </svg>
+                );
+            }
+            const slices = [];
+            const anglePerSlice = 360 / denominator;
+            for (let i = 0; i < denominator; i++) {
+                const startAngle = i * anglePerSlice;
+                const endAngle = (i + 1) * anglePerSlice;
+                const isFilled = i < filled;
+                const start = polarToCartesian(center, center, radius, endAngle);
+                const end = polarToCartesian(center, center, radius, startAngle);
+                const largeArcFlag = endAngle - startAngle <= 180 ? "0" : "1";
+                const d = ["M", center, center, "L", start.x, start.y, "A", radius, radius, 0, largeArcFlag, 0, end.x, end.y, "Z"].join(" ");
+                slices.push(<path key={i} d={d} fill={isFilled ? '#f97316' : '#ffffff'} stroke="#cbd5e1" strokeWidth="2" />);
+            }
+            return (
+                <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="drop-shadow-md">
+                    <circle cx={center} cy={center} r={radius} fill="#ffffff" stroke="#cbd5e1" strokeWidth="3" />
+                    {slices}
+                </svg>
+            );
+        }
+
+        const FractionBar = ({ denominator, filled }) => (
+            <div className="flex w-32 h-16 border-4 border-slate-300 rounded-md overflow-hidden bg-white drop-shadow-md">
+                {Array.from({ length: denominator }).map((_, i) => (
+                    <div key={i} className={`flex-1 border-r-2 border-slate-200 last:border-r-0 ${i < filled ? 'bg-green-500' : 'bg-transparent'}`} />
+                ))}
+            </div>
+        );
+
+        const NumberLine = ({ numerator, denominator }) => {
+            const wholeNumber = Math.floor(numerator / denominator);
+            const maxVal = Math.max(2, wholeNumber + 2);
+            const width = 600;
+            const height = 120;
+            const padding = 40;
+            const lineLength = width - padding * 2;
+            const unitLength = lineLength / maxVal;
+            const currentPos = padding + (numerator / denominator) * unitLength;
+            return (
+                <div className="overflow-x-auto w-full flex justify-center py-4">
+                    <svg width={width} height={height} className="max-w-full drop-shadow-sm">
+                        <line x1={padding} y1={height/2} x2={width-padding} y2={height/2} stroke="#64748b" strokeWidth="4" strokeLinecap="round" />
+                        {Array.from({ length: maxVal + 1 }).map((_, i) => (
+                            <g key={i}>
+                                <line x1={padding + i * unitLength} y1={height/2 - 16} x2={padding + i * unitLength} y2={height/2 + 16} stroke="#334155" strokeWidth="4" />
+                                <text x={padding + i * unitLength} y={height/2 + 40} textAnchor="middle" className="text-xl font-bold fill-slate-700">{i}</text>
+                            </g>
+                        ))}
+                        <circle cx={currentPos} cy={height/2} r="10" fill="#ec4899" />
+                    </svg>
+                </div>
+            );
+        };
+
+        const App = () => {
+            const [num, setNum] = useState(5);
+            const [den, setDen] = useState(4);
+            const [display, setDisplay] = useState('improper');
+            const [mode, setMode] = useState('circle');
+
+            const whole = Math.floor(num / den);
+            const rem = num % den;
+
+            let text = "";
+            if (num === 0) text = "大きさは 0 です。";
+            else if (num < den) text = "分子が分母より小さいので【 真分数 】です。";
+            else if (num === den) text = "大きさは 1 です。";
+            else text = display === 'improper' ? "分子が分母より大きいので【 仮分数 】です。" : "整数と分数が合わさった【 帯分数 】です。";
+
+            return (
+                <div className="max-w-4xl mx-auto p-4 md:p-8">
+                    <header className="text-center mb-8">
+                        <h1 className="text-3xl font-black text-sky-700">🔍 分数の大きさたんけん</h1>
+                    </header>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="bg-white p-6 rounded-3xl shadow-lg border-4 border-sky-100">
+                            <div className="flex gap-2 mb-6 bg-slate-100 p-2 rounded-xl">
+                                <button onClick={() => setMode('circle')} className={`flex-1 py-2 rounded-lg flex justify-center items-center font-bold ${mode === 'circle' ? 'bg-orange-500 text-white' : 'text-slate-500'}`}><IconCircle /></button>
+                                <button onClick={() => setMode('bar')} className={`flex-1 py-2 rounded-lg flex justify-center items-center font-bold ${mode === 'bar' ? 'bg-green-500 text-white' : 'text-slate-500'}`}><IconSquare /></button>
+                                <button onClick={() => setMode('numberLine')} className={`flex-1 py-2 rounded-lg flex justify-center items-center font-bold ${mode === 'numberLine' ? 'bg-pink-500 text-white' : 'text-slate-500'}`}><IconArrowRight /></button>
+                            </div>
+                            <div className="flex flex-wrap gap-4 justify-center items-center min-h-[200px]">
+                                {mode === 'numberLine' ? <NumberLine numerator={num} denominator={den} /> : 
+                                    Array.from({ length: Math.ceil(num/den) || 1 }).map((_, i) => (
+                                        mode === 'circle' ? <FractionCircle key={i} denominator={den} filled={Math.min(den, num - i*den)} /> : <FractionBar key={i} denominator={den} filled={Math.min(den, num - i*den)} />
+                                    ))
+                                }
+                            </div>
+                        </div>
+
+                        <div className="space-y-6">
+                            <div className="bg-white p-8 rounded-3xl shadow-lg border-4 border-sky-100 flex flex-col items-center">
+                                <div className="flex bg-slate-100 rounded-full p-1 mb-8 w-full">
+                                    <button onClick={() => setDisplay('improper')} className={`flex-1 py-2 rounded-full font-bold ${display === 'improper' ? 'bg-white text-sky-600 shadow' : 'text-slate-400'}`}>仮分数</button>
+                                    <button onClick={() => setDisplay('mixed')} className={`flex-1 py-2 rounded-full font-bold ${display === 'mixed' ? 'bg-white text-sky-600 shadow' : 'text-slate-400'}`}>帯分数</button>
+                                </div>
+                                <div className="text-6xl font-black">
+                                    {display === 'improper' ? (
+                                        <div className="flex flex-col items-center"><span className="border-b-4 border-black px-4">{num}</span><span>{den}</span></div>
+                                    ) : (
+                                        <div className="flex items-center">
+                                            {whole > 0 && <span className="mr-2">{whole}</span>}
+                                            {rem > 0 ? <div className="flex flex-col items-center text-4xl"><span className="border-b-2 border-black px-2">{rem}</span><span>{den}</span></div> : (whole === 0 && <span>0</span>)}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+
+                            <div className="bg-white p-6 rounded-3xl shadow-lg border-4 border-sky-100 space-y-4">
+                                <div className="flex items-center justify-between">
+                                    <span className="font-bold">分子 (ぶんし)</span>
+                                    <div className="flex items-center gap-4">
+                                        <button onClick={() => setNum(Math.max(0, num - 1))} className="p-2 bg-sky-100 rounded-full"><IconMinus /></button>
+                                        <span className="text-2xl font-bold w-8 text-center">{num}</span>
+                                        <button onClick={() => setNum(num + 1)} className="p-2 bg-sky-100 rounded-full"><IconPlus /></button>
+                                    </div>
+                                </div>
+                                <div className="flex items-center justify-between">
+                                    <span className="font-bold">分母 (ぶんぼ)</span>
+                                    <div className="flex items-center gap-4">
+                                        <button onClick={() => setDen(Math.max(1, den - 1))} className="p-2 bg-emerald-100 rounded-full"><IconMinus /></button>
+                                        <span className="text-2xl font-bold w-8 text-center">{den}</span>
+                                        <button onClick={() => setDen(den + 1)} className="p-2 bg-emerald-100 rounded-full"><IconPlus /></button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div className="mt-8 bg-amber-100 p-6 rounded-3xl border-4 border-amber-300 text-center text-xl font-bold text-amber-900">{text}</div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
